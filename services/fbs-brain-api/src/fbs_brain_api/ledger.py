@@ -74,7 +74,8 @@ class SqliteLedger:
                     payload_json TEXT NOT NULL,
                     state TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    delivered_at TEXT
+                    delivered_at TEXT,
+                    delivered_reference TEXT
                 );
                 CREATE TABLE IF NOT EXISTS audit_events (
                     id TEXT PRIMARY KEY,
@@ -214,8 +215,17 @@ class SqliteLedger:
                     "next_action": checkpoint.next_action,
                 }
                 connection.execute(
-                    "INSERT INTO memory_outbox VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL)",
-                    (str(uuid4()), checkpoint_id, project_id, task_id, json.dumps(payload, sort_keys=True), now),
+                    """INSERT INTO memory_outbox (id, checkpoint_id, project_id, task_id,
+                       payload_json, state, created_at, delivered_at, delivered_reference)
+                       VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)""",
+                    (
+                        str(uuid4()),
+                        checkpoint_id,
+                        project_id,
+                        task_id,
+                        json.dumps(payload, sort_keys=True),
+                        now,
+                    ),
                 )
         return self._checkpoint_row(record)
 
@@ -230,6 +240,53 @@ class SqliteLedger:
             item["payload"] = json.loads(item.pop("payload_json"))
             result.append(item)
         return result
+
+    def get_memory_outbox_item(
+        self, project_id: str, outbox_id: str
+    ) -> dict[str, object]:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM memory_outbox WHERE id = ? AND project_id = ?",
+                (outbox_id, project_id),
+            ).fetchone()
+        if row is None:
+            raise LedgerNotFound(outbox_id)
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("payload_json"))
+        return item
+
+    def mark_memory_outbox_delivered(
+        self,
+        *,
+        project_id: str,
+        outbox_id: str,
+        actor_id: str,
+        provider_reference: str | None,
+    ) -> dict[str, object]:
+        now = _utc_now()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM memory_outbox WHERE id = ? AND project_id = ?",
+                (outbox_id, project_id),
+            ).fetchone()
+            if row is None:
+                raise LedgerNotFound(outbox_id)
+            if row["state"] != "pending":
+                raise ValueError("Memory outbox item is not pending")
+            connection.execute(
+                """UPDATE memory_outbox SET state = 'delivered', delivered_at = ?,
+                   delivered_reference = ? WHERE id = ?""",
+                (now, provider_reference, outbox_id),
+            )
+            self._audit(
+                connection,
+                project_id,
+                actor_id,
+                "memory.delivered",
+                outbox_id,
+                {"provider_reference": provider_reference, "delivered_at": now},
+            )
+        return self.get_memory_outbox_item(project_id, outbox_id)
 
     @contextmanager
     def _connection(self):

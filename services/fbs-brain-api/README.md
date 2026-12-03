@@ -14,8 +14,9 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 The default local database is SQLite. It exists only to validate contracts.
 Production refuses this fallback and requires the dedicated PostgreSQL URL from
-Railway runtime variables. The service applies `0001_ledger.sql` at startup;
-the same migration can be run explicitly with `python -m fbs_brain_api.migrate`.
+Railway runtime variables. The service applies all numbered migrations at
+startup; the same migrations can be run explicitly with
+`python -m fbs_brain_api.migrate`.
 
 ## Required production variables
 
@@ -28,3 +29,11 @@ MEM0_API_KEY=<runtime secret>
 
 Do not put transcript archives, evidence content, PLC connection data, or
 credentials into checkpoint summaries or Mem0.
+
+## Curated Mem0 delivery
+
+`MEMORY_PROVIDER` defaults to `disabled`. With `MEMORY_PROVIDER=mem0`, a
+memory is still never sent automatically: an authorized caller must explicitly
+deliver one pending outbox item. The adapter sends only the task title,
+checkpoint summary, blocker, and next action, then records the provider receipt
+in the canonical ledger. It does not send evidence references or raw chat text.

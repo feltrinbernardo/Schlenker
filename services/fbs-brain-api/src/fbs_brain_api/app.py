@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 
 from .domain import CheckpointInput
 from .ledger import LedgerNotFound, SqliteLedger
+from .memory import DisabledMemoryProvider, Mem0Provider, MemoryDeliveryError, MemoryProvider
 from .postgres_ledger import PostgresLedger
 from .schemas import CheckpointCreateRequest, TaskCreateRequest, WorkItemCreateRequest
 
@@ -26,11 +27,29 @@ def _create_ledger() -> SqliteLedger | PostgresLedger:
     return SqliteLedger(_database_path())
 
 
+def _create_memory_provider() -> MemoryProvider:
+    provider = os.environ.get("MEMORY_PROVIDER", "disabled").strip().lower()
+    if provider == "disabled":
+        return DisabledMemoryProvider()
+    if provider == "mem0":
+        api_key = os.environ.get("MEM0_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("MEM0_API_KEY is required when MEMORY_PROVIDER=mem0")
+        return Mem0Provider(
+            api_key=api_key,
+            endpoint=os.environ.get(
+                "MEM0_API_BASE_URL", "https://api.mem0.ai/v3/memories/add/"
+            ).strip(),
+        )
+    raise RuntimeError("MEMORY_PROVIDER must be 'disabled' or 'mem0'")
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     ledger = _create_ledger()
     ledger.bootstrap()
     application.state.ledger = ledger
+    application.state.memory_provider = _create_memory_provider()
     yield
 
 
@@ -45,6 +64,10 @@ app = FastAPI(
 
 def _ledger(request: Request) -> SqliteLedger | PostgresLedger:
     return request.app.state.ledger
+
+
+def _memory_provider(request: Request) -> MemoryProvider:
+    return request.app.state.memory_provider
 
 
 @app.get("/healthz")
@@ -102,3 +125,27 @@ async def append_checkpoint(task_id: str, payload: CheckpointCreateRequest, requ
 @app.get("/v1/memory/outbox")
 async def list_memory_outbox(request: Request, project_id: str = Query(min_length=1)):
     return {"items": _ledger(request).list_memory_outbox(project_id)}
+
+
+@app.post("/v1/memory/outbox/{outbox_id}/deliver")
+async def deliver_memory_outbox_item(
+    outbox_id: str,
+    request: Request,
+    project_id: str = Query(min_length=1),
+    actor_id: str = Query(min_length=1),
+):
+    try:
+        item = _ledger(request).get_memory_outbox_item(project_id, outbox_id)
+        provider_reference = _memory_provider(request).deliver(item["payload"])
+        return _ledger(request).mark_memory_outbox_delivered(
+            project_id=project_id,
+            outbox_id=outbox_id,
+            actor_id=actor_id,
+            provider_reference=provider_reference,
+        )
+    except LedgerNotFound:
+        raise HTTPException(status_code=404, detail="Memory outbox item does not exist") from None
+    except MemoryDeliveryError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None

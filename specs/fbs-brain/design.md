@@ -43,6 +43,7 @@ The first executable slice uses the following invariants:
 | Create work item | `POST /v1/tasks/{task_id}/work-items` | Split work without losing parent context. |
 | Append checkpoint | `POST /v1/tasks/{task_id}/checkpoints` | Record progress, evidence, blocker, and next step. |
 | Inspect memory outbox | `GET /v1/memory/outbox` | Verify curated Mem0 candidates before delivery. |
+| Deliver approved memory | `POST /v1/memory/outbox/{outbox_id}/deliver` | Send one reviewed, pending item to Mem0. |
 
 Authentication and authorization are a deployment gate. The local foundation
 accepts a declared `actor_id` only so that its contracts can be exercised; it
@@ -50,10 +51,12 @@ must be replaced with service authentication before public access is enabled.
 
 ## Mem0 boundary
 
-The provider adapter is deliberately behind `MemoryProvider`. In production it
-will call the documented Mem0 Platform API with a service-held key and a
+The provider adapter is deliberately behind `MemoryProvider`. The Mem0
+implementation calls the documented Platform API with a service-held key and a
 project-scoped user identifier. The outbox pattern permits retries and keeps
-the database transaction independent from an external API outage.
+the database transaction independent from an external API outage. Delivery is
+explicit: checkpoints remain pending until an authenticated caller requests one
+specific outbox item.
 
 Only a curated title, checkpoint summary, blocker, and next action are eligible
 for delivery. The provider receives project/task/checkpoint identifiers in
@@ -63,7 +66,8 @@ metadata so a search hit is reconciled against the ledger before use.
 
 1. Validate the local SQLite implementation and HTTP contract.
 2. Provision a private Railway PostgreSQL service in the dedicated FBS Digital
-   Brain project, enable the agreed backup/PITR plan, and apply migrations.
+   Brain project and apply migrations. Enable backup/PITR only after its plan
+   and cost have been explicitly approved.
 3. Configure service secrets and the Mem0 key in Railway, never in Git.
 4. Deploy the Brain API privately; expose only a health endpoint until
    authentication and MCP policy are verified.
