@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 
 from .domain import CheckpointInput
 from .ledger import LedgerNotFound, SqliteLedger
+from .postgres_ledger import PostgresLedger
 from .schemas import CheckpointCreateRequest, TaskCreateRequest, WorkItemCreateRequest
 
 
@@ -16,9 +17,18 @@ def _database_path() -> str:
     return os.environ.get("BRAIN_SQLITE_PATH", "/tmp/fbs-brain.db")
 
 
+def _create_ledger() -> SqliteLedger | PostgresLedger:
+    database_url = os.environ.get("BRAIN_DATABASE_URL", "").strip()
+    if database_url.startswith(("postgres://", "postgresql://")):
+        return PostgresLedger(database_url)
+    if os.environ.get("BRAIN_ENVIRONMENT", "development") == "production":
+        raise RuntimeError("BRAIN_DATABASE_URL is required in production")
+    return SqliteLedger(_database_path())
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    ledger = SqliteLedger(_database_path())
+    ledger = _create_ledger()
     ledger.bootstrap()
     application.state.ledger = ledger
     yield
@@ -33,7 +43,7 @@ app = FastAPI(
 )
 
 
-def _ledger(request: Request) -> SqliteLedger:
+def _ledger(request: Request) -> SqliteLedger | PostgresLedger:
     return request.app.state.ledger
 
 

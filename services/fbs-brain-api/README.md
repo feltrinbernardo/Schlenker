@@ -13,8 +13,9 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
 The default local database is SQLite. It exists only to validate contracts.
-Production must use the dedicated PostgreSQL database and receive credentials
-from Railway runtime variables.
+Production refuses this fallback and requires the dedicated PostgreSQL URL from
+Railway runtime variables. The service applies `0001_ledger.sql` at startup;
+the same migration can be run explicitly with `python -m fbs_brain_api.migrate`.
 
 ## Required production variables
 
