@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from hmac import compare_digest
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -44,12 +45,22 @@ def _create_memory_provider() -> MemoryProvider:
     raise RuntimeError("MEMORY_PROVIDER must be 'disabled' or 'mem0'")
 
 
+def _service_api_key() -> str | None:
+    key = os.environ.get("BRAIN_SERVICE_API_KEY", "").strip()
+    if key:
+        return key
+    if os.environ.get("BRAIN_ENVIRONMENT", "").strip().lower() == "production":
+        raise RuntimeError("BRAIN_SERVICE_API_KEY is required in production")
+    return None
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     ledger = _create_ledger()
     ledger.bootstrap()
     application.state.ledger = ledger
     application.state.memory_provider = _create_memory_provider()
+    application.state.service_api_key = _service_api_key()
     yield
 
 
@@ -63,6 +74,11 @@ app = FastAPI(
 
 
 def _ledger(request: Request) -> SqliteLedger | PostgresLedger:
+    expected_key = request.app.state.service_api_key
+    if expected_key and not compare_digest(
+        request.headers.get("X-Brain-Service-Key", ""), expected_key
+    ):
+        raise HTTPException(status_code=401, detail="Valid service authentication is required")
     return request.app.state.ledger
 
 

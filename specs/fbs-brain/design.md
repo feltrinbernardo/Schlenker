@@ -45,9 +45,12 @@ The first executable slice uses the following invariants:
 | Inspect memory outbox | `GET /v1/memory/outbox` | Verify curated Mem0 candidates before delivery. |
 | Deliver approved memory | `POST /v1/memory/outbox/{outbox_id}/deliver` | Send one reviewed, pending item to Mem0. |
 
-Authentication and authorization are a deployment gate. The local foundation
-accepts a declared `actor_id` only so that its contracts can be exercised; it
-must be replaced with service authentication before public access is enabled.
+All operational endpoints use a service-held API key in the first private
+deployment. The key is required in production and checked through the
+`X-Brain-Service-Key` header; Railway's health endpoint remains outside that
+boundary. The declared `actor_id` is an audit field, not authentication. The
+future MCP facade must hold the service key and enforce agent/project policy
+before calling the Brain API.
 
 ## Mem0 boundary
 

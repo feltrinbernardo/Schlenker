@@ -23,12 +23,17 @@ startup; the same migrations can be run explicitly with
 ```text
 BRAIN_ENVIRONMENT=production
 BRAIN_DATABASE_URL=postgresql://...
+BRAIN_SERVICE_API_KEY=<runtime secret>
 MEMORY_PROVIDER=mem0
 MEM0_API_KEY=<runtime secret>
 ```
 
 Do not put transcript archives, evidence content, PLC connection data, or
 credentials into checkpoint summaries or Mem0.
+
+All `/v1/` operational endpoints require the `X-Brain-Service-Key` header when
+`BRAIN_SERVICE_API_KEY` is configured. Production refuses to start without it;
+the health endpoint remains unauthenticated for Railway's service health check.
 
 ## Curated Mem0 delivery
 
