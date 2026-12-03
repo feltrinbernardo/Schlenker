@@ -71,6 +71,13 @@ if (-not $branch) {
 $requestText = ConvertTo-SingleLine -Value $Request
 $summaryText = ConvertTo-SingleLine -Value $Summary
 $notesText = ConvertTo-SingleLine -Value $Notes
+$actor = $env:USERNAME
+if (-not $actor) {
+    $actor = $env:USER
+}
+if (-not $actor) {
+    $actor = 'unknown'
+}
 $affectedFiles = @(
     $Files |
         Where-Object { $_ } |
@@ -86,7 +93,7 @@ $entryLines = @(
     "- Result: $summaryText"
     "- Branch: $branch"
     "- Base commit: $commit"
-    "- Actor: $env:USERNAME"
+    "- Actor: $actor"
     "- UTC timestamp: $($Timestamp.UtcDateTime.ToString('o'))"
 )
 if ($affectedFiles.Count -eq 0) {
@@ -99,8 +106,7 @@ else {
 if ($notesText) {
     $entryLines += "- Notes: $notesText"
 }
-$entry = ($entryLines -join [Environment]::NewLine) +
-    [Environment]::NewLine + [Environment]::NewLine
+$entry = ($entryLines -join [Environment]::NewLine) + [Environment]::NewLine
 
 if ($PSCmdlet.ShouldProcess($logPath, 'Append change-log entry')) {
     if (-not (Test-Path -LiteralPath $logDirectory -PathType Container)) {
@@ -112,6 +118,13 @@ if ($PSCmdlet.ShouldProcess($logPath, 'Append change-log entry')) {
         [System.IO.File]::WriteAllText(
             $logPath,
             $header,
+            [System.Text.UTF8Encoding]::new($false)
+        )
+    }
+    elseif ((Get-Item -LiteralPath $logPath).Length -gt 0) {
+        [System.IO.File]::AppendAllText(
+            $logPath,
+            [Environment]::NewLine,
             [System.Text.UTF8Encoding]::new($false)
         )
     }
