@@ -66,9 +66,15 @@ if ($pythonFiles.Count -gt 0) {
         $pythonPaths = @($pythonFiles | ForEach-Object {
             Join-Path $repositoryRoot $_
         })
-        & $pythonCommand.Source -m py_compile @pythonPaths
-        if ($LASTEXITCODE -ne 0) {
-            $failures.Add('One or more tracked Python files failed syntax validation.')
+        $batchSize = 40
+        for ($offset = 0; $offset -lt $pythonPaths.Count; $offset += $batchSize) {
+            $last = [Math]::Min($offset + $batchSize - 1, $pythonPaths.Count - 1)
+            $batch = @($pythonPaths[$offset..$last])
+            & $pythonCommand.Source -m py_compile @batch
+            if ($LASTEXITCODE -ne 0) {
+                $failures.Add('One or more tracked Python files failed syntax validation.')
+                break
+            }
         }
     }
 }

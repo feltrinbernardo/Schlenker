@@ -1,0 +1,4 @@
+[deploy]
+preDeployCommand = ["python -m fbs_brain_api.migrate"]
+healthcheckPath = "/readyz"
+healthcheckTimeout = 120
