@@ -1,4 +1,4 @@
-"""HTTP input contracts. Authentication is added before external deployment."""
+"""HTTP input contracts for the service-authenticated Brain API."""
 
 from __future__ import annotations
 
@@ -12,6 +12,12 @@ class TaskCreateRequest(BaseModel):
     actor_id: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=3, max_length=240)
     objective: str = Field(min_length=3, max_length=4000)
+
+
+class MemorySearchRequest(BaseModel):
+    project_id: str = Field(min_length=1, max_length=128, pattern=r".*\S.*")
+    query: str = Field(min_length=1, max_length=2000, pattern=r".*\S.*")
+    limit: int = Field(default=10, ge=1, le=50)
 
 
 class WorkItemCreateRequest(BaseModel):

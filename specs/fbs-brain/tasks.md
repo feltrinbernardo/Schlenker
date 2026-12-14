@@ -7,8 +7,9 @@
 - [x] Implement a local SQLite ledger for contract tests.
 - [x] Implement typed HTTP CRUD for TASKs, work items, checkpoints, and the
   curated-memory outbox.
-- [ ] Add API authentication and project membership authorization.
-- [ ] Add PostgreSQL repository implementation and migration runner.
+- [x] Add private API service-key authentication.
+- [ ] Add per-agent identity and project membership authorization.
+- [x] Add PostgreSQL repository implementation and migration runner.
 
 ## Phase 2 — Cloud readiness
 
@@ -20,6 +21,9 @@
 
 ## Phase 3 — Agent integration
 
+- [x] Implement synchronous curated Mem0 delivery, receipt validation and atomic claims.
+- [x] Implement project-scoped search with canonical receipt/checkpoint reconciliation.
+- [ ] Validate the full delivery/search round trip against the live Mem0 provider and deployed API.
 - [ ] Implement the restricted Brain MCP facade.
 - [ ] Add a coordinator-only pilot: create task, append checkpoint, search
   approved context, and hand off to a new chat.

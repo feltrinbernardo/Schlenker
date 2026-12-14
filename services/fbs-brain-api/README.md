@@ -42,3 +42,45 @@ memory is still never sent automatically: an authorized caller must explicitly
 deliver one pending outbox item. The adapter sends only the task title,
 checkpoint summary, blocker, and next action, then records the provider receipt
 in the canonical ledger. It does not send evidence references or raw chat text.
+
+Delivery uses Mem0 V3 direct import (`infer=false`) because the checkpoint is
+already curated. A valid memory ID is required before marking it delivered;
+an asynchronous acknowledgement is not proof of storage.
+
+The ledger atomically claims a pending item before calling the provider. A
+repeated request for a delivered item returns its receipt without another
+provider call. A definite rejection leaves it pending for an explicit retry.
+Timeouts, malformed receipts and uncertain responses leave `delivery_unknown`;
+a crash may leave `delivering`. Neither state is replayed automatically. An
+operator must reconcile the provider record and ledger before any recovery;
+there is deliberately no blind reset/retry endpoint.
+
+## Canonical memory search
+
+`POST /v1/memory/search` accepts `project_id`, `query` and optional `limit`
+(1–50, default 10), protected by the same service authentication. Queries are
+sent to Mem0, so callers must not include secrets or restricted operational data.
+
+Search is scoped to `fbs-project:<project_id>`. Every candidate must match a
+delivered outbox receipt, project, task, checkpoint, source metadata and user
+scope. Unmatched candidates are discarded. Responses contain canonical ledger
+checkpoint content/evidence and **current task status**, never provider-written
+memory text. A historical matched checkpoint is not the latest task checkpoint;
+read the task before resuming work. Search failure returns 503 and does not
+affect ledger CRUD. This is not per-agent authorization: the service key is
+trusted across projects; the restricted MCP facade remains a separate task.
+
+`MEM0_API_BASE_URL` retains its historical meaning of the complete add endpoint.
+`MEM0_SEARCH_URL` optionally overrides the complete search endpoint. Defaults
+are the Mem0 Platform V3 add/search endpoints; configure both together for a
+test provider. Keep all provider credentials on the service, not agent laptops.
+
+## PostgreSQL regression tests
+
+Set `BRAIN_TEST_POSTGRES_URL` to an isolated test database when running the
+test suite. The memory flow tests create unique schemas and remove only those
+schemas afterward. Never point this test setting at the production database.
+
+Provider contract references:
+- https://docs.mem0.ai/api-reference/memory/add-memories
+- https://docs.mem0.ai/api-reference/memory/search-memories

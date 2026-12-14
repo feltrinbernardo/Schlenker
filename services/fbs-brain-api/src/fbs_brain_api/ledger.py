@@ -255,6 +255,31 @@ class SqliteLedger:
         item["payload"] = json.loads(item.pop("payload_json"))
         return item
 
+    def claim_memory_outbox(self, project_id: str, outbox_id: str, actor_id: str) -> None:
+        """Commit an exclusive claim before making an external request."""
+        with self._connection() as connection:
+            changed = connection.execute(
+                "UPDATE memory_outbox SET state = 'delivering' "
+                "WHERE id = ? AND project_id = ? AND state = 'pending'",
+                (outbox_id, project_id),
+            ).rowcount
+            if changed != 1:
+                raise ValueError("Memory outbox item is not pending; do not replay delivery")
+            self._audit(connection, project_id, actor_id, "memory.delivery_started", outbox_id, {})
+
+    def record_memory_delivery_failure(
+        self, project_id: str, outbox_id: str, actor_id: str, *, retry_safe: bool
+    ) -> None:
+        state = "pending" if retry_safe else "delivery_unknown"
+        with self._connection() as connection:
+            connection.execute(
+                "UPDATE memory_outbox SET state = ? "
+                "WHERE id = ? AND project_id = ? AND state = 'delivering'",
+                (state, outbox_id, project_id),
+            )
+            self._audit(connection, project_id, actor_id, "memory.delivery_failed", outbox_id,
+                        {"state": state, "retry_safe": retry_safe})
+
     def mark_memory_outbox_delivered(
         self,
         *,
@@ -271,8 +296,8 @@ class SqliteLedger:
             ).fetchone()
             if row is None:
                 raise LedgerNotFound(outbox_id)
-            if row["state"] != "pending":
-                raise ValueError("Memory outbox item is not pending")
+            if row["state"] != "delivering":
+                raise ValueError("Memory outbox item has no active delivery claim")
             connection.execute(
                 """UPDATE memory_outbox SET state = 'delivered', delivered_at = ?,
                    delivered_reference = ? WHERE id = ?""",

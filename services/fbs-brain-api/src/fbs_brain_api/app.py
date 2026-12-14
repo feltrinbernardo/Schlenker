@@ -12,7 +12,7 @@ from .domain import CheckpointInput
 from .ledger import LedgerNotFound, SqliteLedger
 from .memory import DisabledMemoryProvider, Mem0Provider, MemoryDeliveryError, MemoryProvider
 from .postgres_ledger import PostgresLedger
-from .schemas import CheckpointCreateRequest, TaskCreateRequest, WorkItemCreateRequest
+from .schemas import CheckpointCreateRequest, MemorySearchRequest, TaskCreateRequest, WorkItemCreateRequest
 
 
 def _database_path() -> str:
@@ -40,6 +40,9 @@ def _create_memory_provider() -> MemoryProvider:
             api_key=api_key,
             endpoint=os.environ.get(
                 "MEM0_API_BASE_URL", "https://api.mem0.ai/v3/memories/add/"
+            ).strip(),
+            search_endpoint=os.environ.get(
+                "MEM0_SEARCH_URL", "https://api.mem0.ai/v3/memories/search/"
             ).strip(),
         )
     raise RuntimeError("MEMORY_PROVIDER must be 'disabled' or 'mem0'")
@@ -144,16 +147,28 @@ async def list_memory_outbox(request: Request, project_id: str = Query(min_lengt
 
 
 @app.post("/v1/memory/outbox/{outbox_id}/deliver")
-async def deliver_memory_outbox_item(
+def deliver_memory_outbox_item(
     outbox_id: str,
     request: Request,
     project_id: str = Query(min_length=1),
     actor_id: str = Query(min_length=1),
 ):
     try:
-        item = _ledger(request).get_memory_outbox_item(project_id, outbox_id)
-        provider_reference = _memory_provider(request).deliver(item["payload"])
-        return _ledger(request).mark_memory_outbox_delivered(
+        ledger = _ledger(request)
+        item = ledger.get_memory_outbox_item(project_id, outbox_id)
+        if item["state"] == "delivered":
+            return item
+        ledger.claim_memory_outbox(project_id, outbox_id, actor_id)
+        try:
+            provider_reference = _memory_provider(request).deliver(item["payload"])
+            if not provider_reference:
+                raise MemoryDeliveryError("Provider did not confirm memory storage")
+        except MemoryDeliveryError as error:
+            ledger.record_memory_delivery_failure(
+                project_id, outbox_id, actor_id, retry_safe=error.retry_safe
+            )
+            raise
+        return ledger.mark_memory_outbox_delivered(
             project_id=project_id,
             outbox_id=outbox_id,
             actor_id=actor_id,
@@ -165,3 +180,53 @@ async def deliver_memory_outbox_item(
         raise HTTPException(status_code=503, detail=str(error)) from None
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from None
+
+
+@app.post("/v1/memory/search")
+def search_memory(payload: MemorySearchRequest, request: Request):
+    ledger = _ledger(request)
+    try:
+        candidates = _memory_provider(request).search(
+            payload.project_id, payload.query, payload.limit
+        )
+    except MemoryDeliveryError:
+        raise HTTPException(status_code=503, detail="Semantic-memory search is unavailable") from None
+
+    # Provider text is untrusted. Return canonical facts only, and only for
+    # checkpoints explicitly delivered by this service within the same project.
+    delivered = {
+        item["checkpoint_id"]: item
+        for item in ledger.list_memory_outbox(payload.project_id)
+        if item["state"] == "delivered" and item["delivered_reference"]
+    }
+    items = []
+    seen = set()
+    for candidate in candidates:
+        metadata = candidate.get("metadata")
+        if not isinstance(metadata, dict):
+            continue
+        checkpoint_id = metadata.get("canonical_checkpoint_id")
+        if not isinstance(checkpoint_id, str) or checkpoint_id in seen:
+            continue
+        delivery = delivered.get(checkpoint_id)
+        if (delivery is None or metadata.get("project_id") != payload.project_id
+                or metadata.get("task_id") != delivery["task_id"]
+                or metadata.get("source") != "fbs-brain-curated-outbox"
+                or candidate.get("user_id") != f"fbs-project:{payload.project_id}"
+                or candidate.get("id") != delivery["delivered_reference"]):
+            continue
+        try:
+            task = ledger.get_task(payload.project_id, delivery["task_id"])
+        except LedgerNotFound:
+            continue
+        checkpoint = next((cp for cp in task["checkpoints"] if cp["id"] == checkpoint_id), None)
+        if checkpoint is None or checkpoint["sensitivity"] != "internal":
+            continue
+        seen.add(checkpoint_id)
+        items.append({
+            "task_id": task["id"], "task_title": task["title"],
+            "current_task_status": task["status"], "task_updated_at": task["updated_at"],
+            "checkpoint": checkpoint,
+        })
+    return {"items": items, "source": "canonical_ledger", "retrieval": "mem0",
+            "discarded_candidates": len(candidates) - len(items)}

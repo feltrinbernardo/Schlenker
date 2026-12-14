@@ -44,6 +44,7 @@ The first executable slice uses the following invariants:
 | Append checkpoint | `POST /v1/tasks/{task_id}/checkpoints` | Record progress, evidence, blocker, and next step. |
 | Inspect memory outbox | `GET /v1/memory/outbox` | Verify curated Mem0 candidates before delivery. |
 | Deliver approved memory | `POST /v1/memory/outbox/{outbox_id}/deliver` | Send one reviewed, pending item to Mem0. |
+| Search approved context | `POST /v1/memory/search` | Reconcile scoped Mem0 candidates against delivered receipts and canonical ledger records. |
 
 All operational endpoints use a service-held API key in the first private
 deployment. The key is required in production and checked through the
@@ -64,6 +65,12 @@ specific outbox item.
 Only a curated title, checkpoint summary, blocker, and next action are eligible
 for delivery. The provider receives project/task/checkpoint identifiers in
 metadata so a search hit is reconciled against the ledger before use.
+
+Curated text is imported verbatim using `infer=false`; only a synchronous
+memory receipt confirms delivery. Atomic claims serialize delivery across API
+processes. Ambiguous delivery is quarantined, not retried. Search verifies the
+receipt and canonical identifiers, discards unverified candidates, and returns
+ledger content with current task state rather than trusting provider text.
 
 ## Deployment progression
 
