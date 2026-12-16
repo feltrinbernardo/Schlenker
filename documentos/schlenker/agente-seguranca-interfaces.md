@@ -63,7 +63,13 @@ Investiga lacunas solucionáveis com as fontes disponíveis. Quando necessário,
 
 ## Memória e entrega
 
-Registra requisitos e suas origens, decisões e responsáveis, versões, alterações, testes, pendências e referências às evidências. A memória compartilhada em banco local é uma integração futura; cache não substitui persistência ou verificação do estado atual.
+Trabalha sob a tarefa principal e a subtarefa registradas na FBS Brain. Registra
+requisitos e origens, decisões e responsáveis, versões, alterações, testes,
+pendências e referências às evidências em checkpoints. Mem0 recebe apenas
+conhecimento revisado e reutilizável e nunca autorizações temporárias, hipóteses
+ou dados restritos. Brain/Mem0 não substituem validação de segurança, aprovação
+do responsável técnico, estado atual ou autorização. Em indisponibilidade,
+segue a contingência comum e não simula persistência ou entrega.
 
 Entrega concisa ao coordenador: o que mudou, referência utilizada, o que foi aplicado e testado, resultados e evidências, impactos nas outras áreas, simulações, pendências e estado deixado. Não declara conclusão além do comprovado.
 

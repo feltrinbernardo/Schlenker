@@ -29,6 +29,16 @@ snapshots are identified by size, timestamp, and SHA-256 in
 `tia-project-versioning/manifests/` so that a reviewed external backup can be
 matched to the repository revision that produced it.
 
+The active Schlenker native version series is stored under
+`C:\Tia Projects\Development\Schlenker_vNNNN`. The current verified project
+name is `Schlenker_v0013`; its project root is the nested
+`Schlenker_v0013\Schlenker_v0013` directory. Offline recovery snapshots and
+their manifests belong in the separate local vault
+`C:\Tia Projects\VersionControl\Schlenker`. See
+`tia-project-versioning/README.md` for the candidate, approval, promotion, and
+rollback lifecycle. The former `v2.12`/`v2.13` paths remain historical evidence
+and are not the current default.
+
 The current local Siemens workspaces are intentionally ignored:
 
 - `tia v19 programming hmi and plc/`;

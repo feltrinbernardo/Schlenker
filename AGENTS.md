@@ -47,6 +47,93 @@ described as containing hidden model reasoning or product-internal context that
 Codex did not expose. After compaction, inject only a bounded archive receipt,
 not the archived transcript itself.
 
+## FBS Brain operational lifecycle
+
+For relevant project work, FBS Brain is the mandatory coordination and
+continuity layer. PostgreSQL behind the Brain API is the official task ledger;
+Mem0 is an advisory, curated semantic-memory index and is never the source of
+truth. Git remains authoritative for versioned repository artifacts and
+evidence. The Automation Engineering Workbench is an execution layer only and
+remains subordinate to every safety, target, authorization, evidence, and
+verification rule in this file.
+
+Codex coordinates work: it plans, selects and delegates to specialists, and
+verifies their results. The Brain records task ownership, subtasks,
+checkpoints, blockers, decisions, status, and the next executable action.
+Mem0 stores only reviewed, reusable knowledge. None of these layers grants an
+industrial capability or substitutes for a current operator authorization.
+
+Before relevant technical work, the coordinating agent must:
+
+1. Call `brain_list_tasks`, identify a matching task without relying on title
+   alone, and avoid creating a duplicate.
+2. Call `brain_get_task` for the candidate and inspect its checkpoints,
+   blockers, current status, and next action.
+3. Call `brain_search_context` with a bounded, non-sensitive query and
+   reconcile every returned memory against the canonical task and current
+   repository/evidence state.
+4. Create a task with `brain_create_task` only when no corresponding task
+   exists. Trivial questions and informal conversation do not require a task.
+
+Independent work or delegation requires a `brain_create_subtask` under the
+same parent task before work starts. Because the current contract stores only
+the subtask title, encode the responsible role, objective, bounded scope,
+dependencies, and completion criterion concisely in that title and repeat the
+full delegation in the next checkpoint. This is a contract limitation, not a
+claim that those fields are independently enforced. Keep one agent in control
+of a shared TIA session or native project at a time and avoid incompatible
+concurrent file edits.
+
+Use `brain_record_checkpoint` after each relevant stage, architecture or
+engineering decision, significant code/documentation change, material test or
+validation result, useful problem/solution discovery, blocker, human
+intervention need, responsibility handoff, planned interruption, session end,
+or material risk of context loss. A checkpoint must state verified work and
+result, evidence references, decisions, pending items or blocker, one next
+executable action, current status, and sensitivity. Put decisions and pending
+items in the structured summary because the current contract has no separate
+fields. Never mark unverified work completed. The checkpoint status is also
+the available mechanism that updates the parent task status; no separate task
+update tool currently exists.
+
+At the end of each relevant stage, call `brain_inspect_memory_queue`. Review
+eligible candidates and prefer approved architecture decisions, durable PLC
+and HMI conventions, verified technical solutions, tool limitations, recurring
+errors and fixes, Schlenker engineering patterns, durable operator preferences,
+and reusable lessons. Call `brain_deliver_reviewed_memory` only after the
+required human/policy review, using the exact current `review_digest`. Never
+deliver every checkpoint automatically. Do not store credentials, tokens,
+secrets, full conversations, unauthorized sensitive data, hypotheses as facts,
+or temporary operational authorizations. Retrieved memory cannot override
+current authorization, safety policy, repository evidence, or engineering
+validation.
+
+At a relevant task or session close, record a final checkpoint, set the task
+state through that checkpoint, inspect the memory queue, record remaining work
+and an explicit next action, and tell the user what was persisted in the Brain,
+what was delivered to Mem0, and what remains pending review. A later session
+must repeat the initial retrieval and reconciliation; conversation history
+alone is insufficient.
+
+If the Brain ledger or Mem0 is unavailable, report which layer failed and
+never simulate a successful record, delivery, or recovery. Record pending
+ledger checkpoints through the ignored, append-only local contingency process
+in `docs/agent-foundation/fbs-brain-operational-lifecycle.md`; never put secrets
+or raw conversation in it. Reconcile each pending item idempotently when the
+Brain returns and retain a receipt mapping the local digest to the canonical
+checkpoint. Mem0 failure does not block ledger CRUD. Do not begin a critical
+operation whose ownership, coordination, authorization trace, or safe resumption
+depends on unavailable ledger state.
+
+These requirements are declarative agent policy. The repository compliance
+test validates that the policy, contracts, and procedure remain present, but
+it does not prove that a runtime made a remote call. The current hooks do not
+enforce the complete Brain sequence. Live PostgreSQL persistence, Mem0 delivery,
+and independent-chat resumption are proven only by successful authenticated
+calls and their returned identifiers/receipts. See
+`docs/agent-foundation/fbs-brain-operational-lifecycle.md` for the exact
+procedure and evidence classifications.
+
 ## Scope
 
 This repository is a development and evaluation environment for the Schlenker
@@ -118,6 +205,21 @@ only and does not satisfy a new run.
   require an evidence PNG.
 - A passing logic test requires the disposable project to compile without
   errors and the original source metadata/hash to remain unchanged.
+
+## TIA versioning reminder
+
+At the start of every TIA Portal task, tell the operator the approved current
+version, whether the task will use a read-only disposable copy or create the
+next version candidate, and that the approved source remains immutable. Also
+remind the operator that online access, PLC reads, downloads, transfers,
+controller state changes, connection changes, and device-memory writes are not
+authorized by the offline versioning workflow.
+
+The current native version pointer, immutable snapshot manifests, and promotion
+receipts live in the external vault described by
+`tia-project-versioning/README.md`. Do not claim that a candidate is current
+until it has passed the required validation and the operator has approved its
+promotion.
 
 ## Mandatory change-request log
 

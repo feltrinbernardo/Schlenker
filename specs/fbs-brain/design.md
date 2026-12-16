@@ -9,9 +9,10 @@ source of truth.
 
 ```mermaid
 flowchart LR
-  A[Codex / specialist agent] --> G[Brain API and future MCP facade]
-  G --> L[(PostgreSQL task ledger)]
-  G --> E[Evidence references]
+  A[Codex / specialist agent] --> G[Dedicated HTTPS MCP gateway]
+  G --> B[Private Brain API]
+  B --> L[(Private PostgreSQL task ledger)]
+  B --> E[Evidence references]
   L --> O[Curated-memory outbox]
   O --> M[Mem0]
   H[Context Archive API] -. raw transcript only .-> X[Private archive storage]
@@ -46,12 +47,24 @@ The first executable slice uses the following invariants:
 | Deliver approved memory | `POST /v1/memory/outbox/{outbox_id}/deliver` | Send one reviewed, pending item to Mem0. |
 | Search approved context | `POST /v1/memory/search` | Reconcile scoped Mem0 candidates against delivered receipts and canonical ledger records. |
 
-All operational endpoints use a service-held API key in the first private
+The original operational endpoints use a service-held API key in the first private
 deployment. The key is required in production and checked through the
 `X-Brain-Service-Key` header; Railway's health endpoint remains outside that
 boundary. The declared `actor_id` is an audit field, not authentication. The
-future MCP facade must hold the service key and enforce agent/project policy
-before calling the Brain API.
+restricted `/mcp/v1/` boundary instead accepts a revocable device credential,
+stores only its hash, and resolves the authorized actor, project and scopes
+server-side. The local stdio facade never receives the general service key.
+
+Memory queue inspection derives a digest from the exact canonical outbox item.
+Explicit delivery must present that digest; stale review is rejected before the
+provider is called.
+
+The public gateway is a separate service with eight explicit route handlers and
+no catch-all proxy. It validates a fixed Railway-private upstream, strips
+arbitrary headers, disables redirects and OpenAPI, applies body/response limits,
+and rate-limits credential and source fingerprints. Authentication and project
+authorization remain authoritative in the private API. The pilot uses one
+gateway replica because its rate limiter is process-local.
 
 ## Mem0 boundary
 
@@ -81,5 +94,6 @@ ledger content with current task state rather than trusting provider text.
 3. Configure service secrets and the Mem0 key in Railway, never in Git.
 4. Deploy the Brain API privately; expose only a health endpoint until
    authentication and MCP policy are verified.
-5. Add the MCP facade and one coordinator-agent pilot. Roll out specialists
+5. Connect the implemented MCP facade through an explicitly approved private or
+   authenticated ingress and run one coordinator-agent pilot. Roll out specialists
    only after audit and recovery evidence is reviewed.

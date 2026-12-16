@@ -66,9 +66,23 @@ if ($pythonFiles.Count -gt 0) {
         $pythonPaths = @($pythonFiles | ForEach-Object {
             Join-Path $repositoryRoot $_
         })
-        & $pythonCommand.Source -m py_compile @pythonPaths
-        if ($LASTEXITCODE -ne 0) {
-            $failures.Add('One or more tracked Python files failed syntax validation.')
+        $batchSize = 40
+        for ($offset = 0; $offset -lt $pythonPaths.Count; $offset += $batchSize) {
+            $last = [Math]::Min($offset + $batchSize - 1, $pythonPaths.Count - 1)
+            $batch = @($pythonPaths[$offset..$last])
+            & $pythonCommand.Source -c @'
+import ast
+import pathlib
+import sys
+
+for item in sys.argv[1:]:
+    path = pathlib.Path(item)
+    ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+'@ @batch
+            if ($LASTEXITCODE -ne 0) {
+                $failures.Add('One or more tracked Python files failed syntax validation.')
+                break
+            }
         }
     }
 }
@@ -78,6 +92,13 @@ try {
 }
 catch {
     $failures.Add("Door-inventory lock validation failed: $($_.Exception.Message)")
+}
+
+try {
+    & (Join-Path $PSScriptRoot 'test-agent-governance.ps1') | Out-Null
+}
+catch {
+    $failures.Add("Agent-governance validation failed: $($_.Exception.Message)")
 }
 
 if ($failures.Count -gt 0) {

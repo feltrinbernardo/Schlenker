@@ -14,22 +14,38 @@ of them.
 
 For every task:
 
-1. Read the task brief and active hardware profile.
-2. Identify information that is missing and required for the requested change.
-3. State a short execution plan before using an engineering application.
-4. Prefer repository tools, deterministic scripts, vendor APIs, and typed
+1. For relevant technical work, run the FBS Brain start/resume sequence from
+   `AGENTS.md`: list tasks, read the matching task, search approved context,
+   reconcile it with current evidence, and create a task only when needed.
+2. Read the task brief and active hardware profile.
+3. Identify information that is missing and required for the requested change.
+4. State a short execution plan before using an engineering application.
+5. Create Brain subtasks before independent delegation and keep all specialists
+   under the same parent task.
+6. Prefer repository tools, deterministic scripts, vendor APIs, and typed
    adapters. Use Computer Use only when the task requires GUI inspection or
    operation.
-5. When Computer Use is required, distinguish accessibility observation from
+7. When Computer Use is required, distinguish accessibility observation from
    visual capture and follow the action-batch risk rules in `AGENTS.md` and
    `agent/tools.md`.
-6. Create or modify the required logic, labels, comments, configuration, or
+8. Create or modify the required logic, labels, comments, configuration, or
    documentation.
-7. Build or validate through the approved toolchain.
-8. If errors appear, inspect them, correct the approved artifact, and rebuild.
-9. Verify protected-source integrity and mandatory evidence.
-10. Finish with a concise report of changes, affected artifacts, validation
-    outcome, facts, operator assertions, inferences, and unresolved items.
+9. Record Brain checkpoints at every lifecycle trigger in `AGENTS.md`; never
+   claim a remote record when the call failed.
+10. Build or validate through the approved toolchain.
+11. If errors appear, inspect them, correct the approved artifact, and rebuild.
+12. Verify protected-source integrity and mandatory evidence.
+13. Inspect the Brain memory queue after relevant stages and deliver only an
+    explicitly reviewed item with its current review digest.
+14. Finish with a final Brain checkpoint and a concise report of changes,
+    affected artifacts, validation outcome, facts, operator assertions,
+    inferences, unresolved items, persisted IDs, memory disposition, and next
+    action.
+
+If the Brain ledger is unavailable, use the append-only contingency procedure
+in `docs/agent-foundation/fbs-brain-operational-lifecycle.md`. A Mem0-only
+failure does not block ledger operations. Neither memory nor task history
+overrides current safety policy, authorization, or engineering evidence.
 
 # Engineering Conventions
 

@@ -8,6 +8,19 @@
 - Task brief: `<task brief path>`
 - Operator / agent: `<name>`
 
+## FBS Brain continuity
+
+- Canonical task ID: `<UUID | unavailable | not applicable>`
+- Subtask IDs and responsible roles: `<list | none>`
+- Retrieved checkpoint / next action: `<ID and action | unavailable>`
+- Checkpoints recorded: `<IDs and verified summaries | none>`
+- Final canonical task state: `<state | unavailable>`
+- Memory queue inspected: `<yes/no and time>`
+- Mem0 delivered receipts: `<outbox/memory IDs | none>`
+- Memory candidates pending review: `<IDs | none | unavailable>`
+- Local contingency digests: `<SHA-256 values | none>`
+- Independent-chat resumption: `<proven with reference | not tested>`
+
 ## Safety gate
 
 - Required current operator confirmation: `<not required | person/time/scope>`
@@ -57,6 +70,10 @@ project artefact. State `none` for a baseline-only run.
 
 Record unresolved engineering questions, missing signals, and any reason the run
 could not be completed.
+
+State ledger failure separately from Mem0 failure. Do not describe a local
+contingency record as a PostgreSQL checkpoint or a queued candidate as delivered
+memory.
 
 ## Claim classification
 

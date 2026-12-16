@@ -86,10 +86,23 @@ class SqliteLedger:
                     created_at TEXT NOT NULL,
                     detail_json TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS agent_credentials (
+                    id TEXT PRIMARY KEY,
+                    token_sha256 TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    scopes_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT,
+                    revoked_at TEXT
+                );
                 CREATE INDEX IF NOT EXISTS tasks_project_updated
                     ON tasks(project_id, updated_at DESC);
                 CREATE INDEX IF NOT EXISTS outbox_project_state
                     ON memory_outbox(project_id, state, created_at);
+                CREATE INDEX IF NOT EXISTS agent_credentials_project
+                    ON agent_credentials(project_id, revoked_at, created_at);
                 """
             )
 
@@ -313,6 +326,77 @@ class SqliteLedger:
             )
         return self.get_memory_outbox_item(project_id, outbox_id)
 
+    def create_agent_credential(
+        self,
+        *,
+        credential_id: str,
+        token_sha256: str,
+        project_id: str,
+        actor_id: str,
+        label: str,
+        scopes: list[str],
+        expires_at: str | None,
+    ) -> dict[str, object]:
+        record = {
+            "id": credential_id,
+            "token_sha256": token_sha256,
+            "project_id": project_id,
+            "actor_id": actor_id,
+            "label": label,
+            "scopes_json": json.dumps(scopes, separators=(",", ":"), sort_keys=True),
+            "created_at": _utc_now(),
+            "expires_at": expires_at,
+            "revoked_at": None,
+        }
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO agent_credentials
+                   (id, token_sha256, project_id, actor_id, label, scopes_json,
+                    created_at, expires_at, revoked_at)
+                   VALUES (:id, :token_sha256, :project_id, :actor_id, :label,
+                    :scopes_json, :created_at, :expires_at, :revoked_at)""",
+                record,
+            )
+            self._audit(
+                connection,
+                project_id,
+                actor_id,
+                "agent_credential.created",
+                credential_id,
+                {"label": label, "scopes": scopes, "expires_at": expires_at},
+            )
+        return self._credential_row(record)
+
+    def get_agent_credential(self, credential_id: str) -> dict[str, object]:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_credentials WHERE id = ?", (credential_id,)
+            ).fetchone()
+        if row is None:
+            raise LedgerNotFound(credential_id)
+        return self._credential_row(row)
+
+    def revoke_agent_credential(self, credential_id: str, revoked_by: str) -> None:
+        now = _utc_now()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_credentials WHERE id = ?", (credential_id,)
+            ).fetchone()
+            if row is None:
+                raise LedgerNotFound(credential_id)
+            connection.execute(
+                "UPDATE agent_credentials SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+                (now, credential_id),
+            )
+            self._audit(
+                connection,
+                row["project_id"],
+                revoked_by,
+                "agent_credential.revoked",
+                credential_id,
+                {},
+            )
+
     @contextmanager
     def _connection(self):
         connection = sqlite3.connect(self._path)
@@ -330,6 +414,12 @@ class SqliteLedger:
     def _checkpoint_row(row: sqlite3.Row | dict[str, object]) -> dict[str, object]:
         record = dict(row)
         record["evidence"] = json.loads(record.pop("evidence_json"))
+        return record
+
+    @staticmethod
+    def _credential_row(row: sqlite3.Row | dict[str, object]) -> dict[str, object]:
+        record = dict(row)
+        record["scopes"] = json.loads(record.pop("scopes_json"))
         return record
 
     @staticmethod

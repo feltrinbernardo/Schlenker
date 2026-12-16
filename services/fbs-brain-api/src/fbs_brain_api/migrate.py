@@ -12,7 +12,7 @@ def main() -> None:
     if not database_url.startswith(("postgres://", "postgresql://")):
         raise SystemExit("BRAIN_DATABASE_URL must be a PostgreSQL URL")
     PostgresLedger(database_url).bootstrap()
-    print("FBS Brain migration 0001 applied")
+    print("All versioned FBS Brain migrations applied")
 
 
 if __name__ == "__main__":

@@ -3,16 +3,33 @@
 from __future__ import annotations
 
 import os
-from hmac import compare_digest
 from contextlib import asynccontextmanager
+from hmac import compare_digest
 
 from fastapi import FastAPI, HTTPException, Query, Request
 
+from .agent_access import (
+    AgentAccessError,
+    AgentIdentity,
+    authenticate_agent_token,
+    outbox_review_digest,
+    require_scope,
+)
 from .domain import CheckpointInput
 from .ledger import LedgerNotFound, SqliteLedger
 from .memory import DisabledMemoryProvider, Mem0Provider, MemoryDeliveryError, MemoryProvider
 from .postgres_ledger import PostgresLedger
-from .schemas import CheckpointCreateRequest, MemorySearchRequest, TaskCreateRequest, WorkItemCreateRequest
+from .schemas import (
+    CheckpointCreateRequest,
+    McpCheckpointCreateRequest,
+    McpMemoryDeliverRequest,
+    McpMemorySearchRequest,
+    McpTaskCreateRequest,
+    McpWorkItemCreateRequest,
+    MemorySearchRequest,
+    TaskCreateRequest,
+    WorkItemCreateRequest,
+)
 
 
 def _database_path() -> str:
@@ -72,6 +89,7 @@ app = FastAPI(
     version="0.1.0",
     docs_url=None,
     redoc_url=None,
+    openapi_url=None,
     lifespan=lifespan,
 )
 
@@ -89,9 +107,140 @@ def _memory_provider(request: Request) -> MemoryProvider:
     return request.app.state.memory_provider
 
 
+def _agent_ledger(
+    request: Request, required_scope: str
+) -> tuple[SqliteLedger | PostgresLedger, AgentIdentity]:
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="Valid agent authentication is required")
+    ledger = request.app.state.ledger
+    try:
+        identity = authenticate_agent_token(ledger, token)
+    except AgentAccessError as error:
+        raise HTTPException(status_code=401, detail=str(error)) from None
+    try:
+        require_scope(identity, required_scope)
+    except AgentAccessError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from None
+    return ledger, identity
+
+
+def _checkpoint(payload: CheckpointCreateRequest | McpCheckpointCreateRequest) -> CheckpointInput:
+    return CheckpointInput(
+        summary=payload.summary,
+        next_action=payload.next_action,
+        status=payload.status,
+        sensitivity=payload.sensitivity,
+        blocker=payload.blocker,
+        evidence=tuple(item.to_domain() for item in payload.evidence),
+    )
+
+
+def _deliver_memory(
+    request: Request,
+    ledger: SqliteLedger | PostgresLedger,
+    *,
+    project_id: str,
+    actor_id: str,
+    outbox_id: str,
+) -> dict[str, object]:
+    item = ledger.get_memory_outbox_item(project_id, outbox_id)
+    if item["state"] == "delivered":
+        return item
+    ledger.claim_memory_outbox(project_id, outbox_id, actor_id)
+    try:
+        provider_reference = _memory_provider(request).deliver(item["payload"])
+        if not provider_reference:
+            raise MemoryDeliveryError("Provider did not confirm memory storage")
+    except MemoryDeliveryError as error:
+        ledger.record_memory_delivery_failure(
+            project_id, outbox_id, actor_id, retry_safe=error.retry_safe
+        )
+        raise
+    return ledger.mark_memory_outbox_delivered(
+        project_id=project_id,
+        outbox_id=outbox_id,
+        actor_id=actor_id,
+        provider_reference=provider_reference,
+    )
+
+
+def _search_memory(
+    request: Request,
+    ledger: SqliteLedger | PostgresLedger,
+    *,
+    project_id: str,
+    query: str,
+    limit: int,
+) -> dict[str, object]:
+    try:
+        candidates = _memory_provider(request).search(project_id, query, limit)
+    except MemoryDeliveryError:
+        raise HTTPException(
+            status_code=503, detail="Semantic-memory search is unavailable"
+        ) from None
+
+    delivered = {
+        item["checkpoint_id"]: item
+        for item in ledger.list_memory_outbox(project_id)
+        if item["state"] == "delivered" and item["delivered_reference"]
+    }
+    items = []
+    seen = set()
+    for candidate in candidates:
+        metadata = candidate.get("metadata")
+        if not isinstance(metadata, dict):
+            continue
+        checkpoint_id = metadata.get("canonical_checkpoint_id")
+        if not isinstance(checkpoint_id, str) or checkpoint_id in seen:
+            continue
+        delivery = delivered.get(checkpoint_id)
+        if (
+            delivery is None
+            or metadata.get("project_id") != project_id
+            or metadata.get("task_id") != delivery["task_id"]
+            or metadata.get("source") != "fbs-brain-curated-outbox"
+            or candidate.get("user_id") != f"fbs-project:{project_id}"
+            or candidate.get("id") != delivery["delivered_reference"]
+        ):
+            continue
+        try:
+            task = ledger.get_task(project_id, delivery["task_id"])
+        except LedgerNotFound:
+            continue
+        checkpoint = next(
+            (cp for cp in task["checkpoints"] if cp["id"] == checkpoint_id), None
+        )
+        if checkpoint is None or checkpoint["sensitivity"] != "internal":
+            continue
+        seen.add(checkpoint_id)
+        items.append(
+            {
+                "task_id": task["id"],
+                "task_title": task["title"],
+                "current_task_status": task["status"],
+                "task_updated_at": task["updated_at"],
+                "checkpoint": checkpoint,
+            }
+        )
+    return {
+        "items": items,
+        "source": "canonical_ledger",
+        "retrieval": "mem0",
+        "discarded_candidates": len(candidates) - len(items),
+    }
+
+
 @app.get("/healthz")
 async def healthz():
     return {"status": "ok", "service": "fbs-brain-api"}
+
+
+@app.get("/readyz")
+async def readyz(request: Request):
+    request.app.state.ledger.list_tasks("__readiness_probe__")
+    return {"status": "ready", "service": "fbs-brain-api"}
 
 
 @app.post("/v1/tasks", status_code=201)
@@ -122,20 +271,12 @@ async def create_work_item(task_id: str, payload: WorkItemCreateRequest, request
 
 @app.post("/v1/tasks/{task_id}/checkpoints", status_code=201)
 async def append_checkpoint(task_id: str, payload: CheckpointCreateRequest, request: Request):
-    checkpoint = CheckpointInput(
-        summary=payload.summary,
-        next_action=payload.next_action,
-        status=payload.status,
-        sensitivity=payload.sensitivity,
-        blocker=payload.blocker,
-        evidence=tuple(item.to_domain() for item in payload.evidence),
-    )
     try:
         return _ledger(request).append_checkpoint(
             project_id=payload.project_id,
             task_id=task_id,
             actor_id=payload.actor_id,
-            checkpoint=checkpoint,
+            checkpoint=_checkpoint(payload),
         )
     except LedgerNotFound:
         raise HTTPException(status_code=404, detail="Task does not exist in this project") from None
@@ -155,24 +296,12 @@ def deliver_memory_outbox_item(
 ):
     try:
         ledger = _ledger(request)
-        item = ledger.get_memory_outbox_item(project_id, outbox_id)
-        if item["state"] == "delivered":
-            return item
-        ledger.claim_memory_outbox(project_id, outbox_id, actor_id)
-        try:
-            provider_reference = _memory_provider(request).deliver(item["payload"])
-            if not provider_reference:
-                raise MemoryDeliveryError("Provider did not confirm memory storage")
-        except MemoryDeliveryError as error:
-            ledger.record_memory_delivery_failure(
-                project_id, outbox_id, actor_id, retry_safe=error.retry_safe
-            )
-            raise
-        return ledger.mark_memory_outbox_delivered(
+        return _deliver_memory(
+            request,
+            ledger,
             project_id=project_id,
-            outbox_id=outbox_id,
             actor_id=actor_id,
-            provider_reference=provider_reference,
+            outbox_id=outbox_id,
         )
     except LedgerNotFound:
         raise HTTPException(status_code=404, detail="Memory outbox item does not exist") from None
@@ -185,48 +314,117 @@ def deliver_memory_outbox_item(
 @app.post("/v1/memory/search")
 def search_memory(payload: MemorySearchRequest, request: Request):
     ledger = _ledger(request)
-    try:
-        candidates = _memory_provider(request).search(
-            payload.project_id, payload.query, payload.limit
-        )
-    except MemoryDeliveryError:
-        raise HTTPException(status_code=503, detail="Semantic-memory search is unavailable") from None
+    return _search_memory(
+        request,
+        ledger,
+        project_id=payload.project_id,
+        query=payload.query,
+        limit=payload.limit,
+    )
 
-    # Provider text is untrusted. Return canonical facts only, and only for
-    # checkpoints explicitly delivered by this service within the same project.
-    delivered = {
-        item["checkpoint_id"]: item
-        for item in ledger.list_memory_outbox(payload.project_id)
-        if item["state"] == "delivered" and item["delivered_reference"]
+
+@app.post("/mcp/v1/tasks", status_code=201)
+async def mcp_create_task(payload: McpTaskCreateRequest, request: Request):
+    ledger, identity = _agent_ledger(request, "tasks:write")
+    return ledger.create_task(
+        project_id=identity.project_id,
+        actor_id=identity.actor_id,
+        **payload.model_dump(),
+    )
+
+
+@app.get("/mcp/v1/tasks")
+async def mcp_list_tasks(request: Request):
+    ledger, identity = _agent_ledger(request, "tasks:read")
+    return {"items": ledger.list_tasks(identity.project_id)}
+
+
+@app.get("/mcp/v1/tasks/{task_id}")
+async def mcp_get_task(task_id: str, request: Request):
+    ledger, identity = _agent_ledger(request, "tasks:read")
+    try:
+        return ledger.get_task(identity.project_id, task_id)
+    except LedgerNotFound:
+        raise HTTPException(status_code=404, detail="Task does not exist in this project") from None
+
+
+@app.post("/mcp/v1/tasks/{task_id}/work-items", status_code=201)
+async def mcp_create_work_item(
+    task_id: str, payload: McpWorkItemCreateRequest, request: Request
+):
+    ledger, identity = _agent_ledger(request, "tasks:write")
+    try:
+        return ledger.create_work_item(
+            project_id=identity.project_id,
+            actor_id=identity.actor_id,
+            task_id=task_id,
+            **payload.model_dump(),
+        )
+    except LedgerNotFound:
+        raise HTTPException(status_code=404, detail="Task does not exist in this project") from None
+
+
+@app.post("/mcp/v1/tasks/{task_id}/checkpoints", status_code=201)
+async def mcp_append_checkpoint(
+    task_id: str, payload: McpCheckpointCreateRequest, request: Request
+):
+    ledger, identity = _agent_ledger(request, "checkpoints:write")
+    try:
+        return ledger.append_checkpoint(
+            project_id=identity.project_id,
+            actor_id=identity.actor_id,
+            task_id=task_id,
+            checkpoint=_checkpoint(payload),
+        )
+    except LedgerNotFound:
+        raise HTTPException(status_code=404, detail="Task does not exist in this project") from None
+
+
+@app.get("/mcp/v1/memory/outbox")
+async def mcp_list_memory_outbox(request: Request):
+    ledger, identity = _agent_ledger(request, "memory:read")
+    items = ledger.list_memory_outbox(identity.project_id)
+    return {
+        "items": [
+            {**item, "review_digest": outbox_review_digest(item)} for item in items
+        ]
     }
-    items = []
-    seen = set()
-    for candidate in candidates:
-        metadata = candidate.get("metadata")
-        if not isinstance(metadata, dict):
-            continue
-        checkpoint_id = metadata.get("canonical_checkpoint_id")
-        if not isinstance(checkpoint_id, str) or checkpoint_id in seen:
-            continue
-        delivery = delivered.get(checkpoint_id)
-        if (delivery is None or metadata.get("project_id") != payload.project_id
-                or metadata.get("task_id") != delivery["task_id"]
-                or metadata.get("source") != "fbs-brain-curated-outbox"
-                or candidate.get("user_id") != f"fbs-project:{payload.project_id}"
-                or candidate.get("id") != delivery["delivered_reference"]):
-            continue
-        try:
-            task = ledger.get_task(payload.project_id, delivery["task_id"])
-        except LedgerNotFound:
-            continue
-        checkpoint = next((cp for cp in task["checkpoints"] if cp["id"] == checkpoint_id), None)
-        if checkpoint is None or checkpoint["sensitivity"] != "internal":
-            continue
-        seen.add(checkpoint_id)
-        items.append({
-            "task_id": task["id"], "task_title": task["title"],
-            "current_task_status": task["status"], "task_updated_at": task["updated_at"],
-            "checkpoint": checkpoint,
-        })
-    return {"items": items, "source": "canonical_ledger", "retrieval": "mem0",
-            "discarded_candidates": len(candidates) - len(items)}
+
+
+@app.post("/mcp/v1/memory/outbox/{outbox_id}/deliver")
+def mcp_deliver_memory_outbox_item(
+    outbox_id: str, payload: McpMemoryDeliverRequest, request: Request
+):
+    ledger, identity = _agent_ledger(request, "memory:deliver")
+    try:
+        item = ledger.get_memory_outbox_item(identity.project_id, outbox_id)
+        if not compare_digest(outbox_review_digest(item), payload.review_digest):
+            raise HTTPException(
+                status_code=409,
+                detail="Memory item changed after review; inspect it again before delivery",
+            )
+        return _deliver_memory(
+            request,
+            ledger,
+            project_id=identity.project_id,
+            actor_id=identity.actor_id,
+            outbox_id=outbox_id,
+        )
+    except LedgerNotFound:
+        raise HTTPException(status_code=404, detail="Memory outbox item does not exist") from None
+    except MemoryDeliveryError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+
+
+@app.post("/mcp/v1/memory/search")
+def mcp_search_memory(payload: McpMemorySearchRequest, request: Request):
+    ledger, identity = _agent_ledger(request, "memory:read")
+    return _search_memory(
+        request,
+        ledger,
+        project_id=identity.project_id,
+        query=payload.query,
+        limit=payload.limit,
+    )

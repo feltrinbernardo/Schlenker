@@ -88,9 +88,16 @@ Quando não conseguir resolver dentro do escopo ou depender de intervenção hum
 
 ## Memória e contexto
 
-Segue a arquitetura de memória persistente local compartilhada, cuja integração ao banco permanece uma subtarefa futura. Mantém rastreáveis tarefa, decisões, versões, objetos alterados, resultados, pendências e referências às evidências para consolidação pelo coordenador.
+Trabalha sob a tarefa principal e a subtarefa registradas na FBS Brain. Mantém
+rastreáveis decisões, versões, telas e objetos alterados, resultados, pendências
+e referências às evidências por checkpoints. Ao fim de cada etapa relevante,
+inspeciona com o coordenador a fila Mem0 e só entrega conhecimento durável após
+revisão e com o `review_digest` atual.
 
-Carrega apenas o contexto necessário. Evidências maiores ficam em armazenamento local referenciado. Cache não substitui persistência nem a observação atual da tela.
+Memória recuperada é reconciliada com o projeto e a tela observada. Mem0, cache
+e conversa não substituem ledger, Git, evidências ou autorização. Se a Brain
+falhar, informa a camada indisponível e usa a contingência comum sem alegar
+persistência remota.
 
 ## Entrega ao coordenador
 

@@ -3,6 +3,11 @@
 This directory contains the governance artifacts created before implementation
 of the executable Schlenker agent runtime.
 
+The mandatory FBS Brain lifecycle is a later bounded installation, documented
+in [the operational procedure](fbs-brain-operational-lifecycle.md) and
+[the 2026-12-16 audit](fbs-brain-governance-audit-2026-12-16.md). It does not
+approve the broader Phase 0 policy-boundary proposal.
+
 ## Phase status
 
 | Task | Status | Evidence |

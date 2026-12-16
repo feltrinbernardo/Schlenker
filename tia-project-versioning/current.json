@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "versionId": "v0013",
+  "lifecycleStatus": "approved",
+  "nativeProjectRoot": "C:\\Tia Projects\\Development\\Schlenker_v0013\\Schlenker_v0013",
+  "repositoryManifest": "tia-project-versioning/manifests/v0013.json",
+  "externalManifest": "C:\\Tia Projects\\VersionControl\\Schlenker\\manifests\\v0013.json",
+  "externalSnapshot": "C:\\Tia Projects\\VersionControl\\Schlenker\\snapshots\\v0013.zip",
+  "promotedLocal": "2026-12-14T14:57:07.3211687+11:00",
+  "promotedUtc": "2026-12-14T03:57:07.3211687Z"
+}

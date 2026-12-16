@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "versionId": "v0013",
+  "lifecycleStatus": "approved",
+  "parentVersionId": null,
+  "createdLocal": "2026-12-14T14:57:07.2253883+11:00",
+  "createdUtc": "2026-12-14T14:57:07.2286671+11:00",
+  "tiaVersion": "V19",
+  "projectRoot": "C:\\Tia Projects\\Development\\Schlenker_v0013\\Schlenker_v0013",
+  "projectFile": "Schlenker_v0013.ap19",
+  "projectFileSha256": "CD4FC23830F4C9AF5E13330324096104963F7D79A2DEA1733BAB3D9DD490BCC0",
+  "sourceFileCount": 355,
+  "sourceBytes": 87248564,
+  "sourceFingerprintBeforeSha256": "655FA88D43059597463BF04C90E227E3492F719B9B4511CCF08E3716A05B6373",
+  "sourceFingerprintAfterSha256": "655FA88D43059597463BF04C90E227E3492F719B9B4511CCF08E3716A05B6373",
+  "sourceUnchangedDuringSnapshot": true,
+  "snapshotType": "OFFLINE_FOLDER_COPY_NON_OFFICIAL",
+  "snapshotPath": "C:\\Tia Projects\\VersionControl\\Schlenker\\snapshots\\v0013.zip",
+  "snapshotBytes": 35635688,
+  "snapshotSha256": "3946AC558B5D82E25E74E690313E0E66797FFFF29309E7C2C8EA79ABFF7FE61C",
+  "includedTopLevelItems": [
+    "AdditionalFiles",
+    "IM",
+    "src",
+    "System",
+    "UserFiles",
+    "Vci",
+    "XRef",
+    "Schlenker_v0013.ap19"
+  ],
+  "excludedTopLevelItems": [
+    "Backups",
+    "CodexArchives",
+    "Logs",
+    "TMP"
+  ],
+  "plcSourceCopy": null,
+  "officialArchiveCopy": null,
+  "officialArchiveSha256": null,
+  "tiaPortalOpenedByScript": false,
+  "onlineApisUsed": false,
+  "limitations": [
+    "The folder snapshot is not an official TIA Portal archive.",
+    "Restore into a new directory and validate offline with TIA Portal V19 before use.",
+    "The snapshot excludes transient Logs and TMP data and project-local Backups and CodexArchives.",
+    "An official .zap19 archive has not been recorded for this version."
+  ]
+}

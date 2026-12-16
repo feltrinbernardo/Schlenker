@@ -21,6 +21,7 @@ tmp/
 logs/judge/
 logs/hooks/
 logs/context-archive/
+logs/brain-contingency/
 .codex-remote-attachments/
 
 # Local Siemens engineering workspaces and recovery copies. Their immutable

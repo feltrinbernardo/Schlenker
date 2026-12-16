@@ -1,5 +1,19 @@
 # Task Brief
 
+## FBS Brain continuity
+
+- Relevant technical work: `<yes | no>`
+- Canonical Brain task ID: `<UUID | pending because Brain unavailable | not applicable>`
+- Task state and latest checkpoint ID: `<state / UUID | pending | not applicable>`
+- Retrieved memory reconciled with current evidence: `<yes | no; explain | not applicable>`
+- Local contingency digest: `<SHA-256 | none>`
+- Parent task for all delegated work: `<UUID | not applicable>`
+
+For each independent delegation, record the Brain subtask ID and the responsible
+role, objective, scope, dependencies, and completion criterion. The current
+typed subtask contract stores only its title; the full assignment belongs in a
+checkpoint and this brief.
+
 ## Target
 
 - Profile: `<profiles/example.yaml>`
@@ -38,6 +52,8 @@ identity must be recorded as `MISSING` or `AMBIGUOUS`; they must not be invented
 - [ ] Labels and comments
 - [ ] Compile result
 - [ ] Run report
+- [ ] Final Brain checkpoint or explicitly reported contingency record
+- [ ] Memory queue inspected; reviewed delivery or pending disposition recorded
 
 ## Required evidence
 
@@ -47,6 +63,8 @@ identity must be recorded as `MISSING` or `AMBIGUOUS`; they must not be invented
 - [ ] Material/critical UI captures and manifests, if UI work is authorized
 - [ ] Accessibility/action-batch and screenshot counts
 - [ ] Changed-artifact inventory
+- [ ] Brain task/checkpoint response IDs, or ledger-unavailable evidence
+- [ ] Mem0 delivery receipt or explicit `not delivered/pending review` state
 
 ## Acceptance criteria
 

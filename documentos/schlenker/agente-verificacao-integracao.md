@@ -78,7 +78,13 @@ Limitações e simulações acompanham a classificação. Não amplia um resulta
 
 ## Memória e entrega
 
-Mantém rastreáveis tarefa, requisitos utilizados, versões, casos de teste, resultados, falhas, retestes, pendências e referências às evidências. Segue a memória persistente local compartilhada planejada, cuja integração ao banco ainda não foi implementada. Evidências maiores ficam em armazenamento referenciado; cache não substitui persistência nem observação atual.
+Trabalha sob a tarefa principal e a subtarefa registradas na FBS Brain. Mantém
+rastreáveis requisitos, versões, casos de teste, resultados, falhas, retestes,
+pendências e referências às evidências em checkpoints. Confere o estado
+canônico antes do teste e registra o resultado verificado e a próxima ação.
+Mem0 é apenas memória curada; cache e conversa não substituem ledger, evidência
+ou observação atual. Em indisponibilidade, segue a contingência comum e não
+simula persistência ou entrega.
 
 Entrega ao coordenador um relatório curto com o escopo verificado, o que passou, falhou ou ficou pendente, evidências, limitações, partes simuladas e estado deixado na bancada/interface. O coordenador consolida a resposta ao usuário.
 

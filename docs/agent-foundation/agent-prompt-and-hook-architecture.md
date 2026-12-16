@@ -57,6 +57,12 @@ PreCompact -> exact transcript bytes -> local SQLite -> optional HTTPS archive
 SessionStart(compact) -> bounded archive receipt -> continued model context
 ```
 
+Here, `session ledger` means the ignored local hook bookkeeping for changed
+files and validations. It is not the canonical FBS Brain/PostgreSQL task ledger.
+The mandatory Brain lifecycle is defined separately in
+[`fbs-brain-operational-lifecycle.md`](fbs-brain-operational-lifecycle.md); the
+current hooks do not enforce its remote call sequence.
+
 ### Hook responsibilities
 
 | Hook | Responsibility | Must not do |

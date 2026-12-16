@@ -44,6 +44,10 @@ Every read and write shall carry a project scope and actor identity. The first
 release uses an application-level project scope; the production database design
 must preserve a future path to row-level security.
 
+The MCP boundary shall authenticate a revocable client credential, resolve its
+project and audit actor server-side, and enforce per-operation scopes. A model
+must not supply `project_id`, `actor_id`, a service key, or a provider key.
+
 ### BRAIN-04 — Evidence, not narrative authority
 
 The ledger shall reference evidence by stable URI/path and optional digest. It
@@ -74,6 +78,22 @@ or task-state reconstruction.
 Production shall run as a dedicated private Railway project with a dedicated
 PostgreSQL service. Backups/PITR, recovery testing, secrets, service health,
 and a private evidence bucket are deployment gates, not afterthoughts.
+
+### BRAIN-09 — Restricted MCP facade
+
+The Codex facade shall expose only typed ledger and curated-memory operations.
+It shall not expose SQL, shell, arbitrary URLs, direct Mem0 calls, credential
+administration, or industrial capabilities. Memory delivery requires explicit
+review bound to the exact outbox item version.
+
+### BRAIN-10 — Restricted public gateway
+
+The only public ingress shall be a dedicated HTTPS gateway with explicit typed
+routes and methods for the MCP operations. It shall disable documentation and
+OpenAPI, reject general `/v1/`, administrative, and arbitrary proxy paths,
+forward no client headers except the bearer credential and JSON negotiation,
+and enforce bounded request, response, and rate limits. The API and PostgreSQL
+shall remain private.
 
 ## Explicit non-goals for this slice
 

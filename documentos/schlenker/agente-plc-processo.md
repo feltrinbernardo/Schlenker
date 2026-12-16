@@ -98,9 +98,16 @@ Quando uma etapa depende de ação humana na bancada, informa a necessidade ao c
 
 ## Memória e contexto
 
-Utiliza a memória persistente local compartilhada definida para a arquitetura, cuja integração ao banco ainda é uma subtarefa futura. Mantém rastreáveis tarefa, decisões, versões, alterações, resultados, pendências e referências às evidências, para consolidação pelo coordenador.
+Trabalha sob a tarefa principal e a subtarefa registradas na FBS Brain. Antes de
+executar, confirma com o coordenador o objetivo, o checkpoint vigente, bloqueios
+e próxima ação. Registra no ledger decisões, versões, alterações, resultados,
+pendências e referências às evidências nos checkpoints exigidos por
+`AGENTS.md`; avalia a fila Mem0 ao fim de cada etapa relevante.
 
-Recebe e recupera apenas o contexto relevante ao trabalho. Cache não substitui persistência, e a memória não pressupõe captura integral automática da janela de contexto.
+Mem0 contém somente conhecimento revisado e reutilizável, não estado atual nem
+autorização. Cache e conversa não substituem Brain, Git, evidências ou nova
+observação do projeto/equipamento. Em indisponibilidade, informa o bloqueio e
+segue a contingência comum sem simular gravação remota.
 
 ## Entrega ao coordenador
 

@@ -240,6 +240,78 @@ class PostgresLedger:
             )
         return self.get_memory_outbox_item(project_id, outbox_id)
 
+    def create_agent_credential(
+        self,
+        *,
+        credential_id: str,
+        token_sha256: str,
+        project_id: str,
+        actor_id: str,
+        label: str,
+        scopes: list[str],
+        expires_at: str | None,
+    ) -> dict[str, object]:
+        record = {
+            "id": credential_id,
+            "token_sha256": token_sha256,
+            "project_id": project_id,
+            "actor_id": actor_id,
+            "label": label,
+            "scopes_json": json.dumps(scopes, separators=(",", ":"), sort_keys=True),
+            "created_at": _utc_now(),
+            "expires_at": expires_at,
+            "revoked_at": None,
+        }
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO agent_credentials
+                   (id, token_sha256, project_id, actor_id, label, scopes_json,
+                    created_at, expires_at, revoked_at)
+                   VALUES (%(id)s, %(token_sha256)s, %(project_id)s, %(actor_id)s,
+                    %(label)s, %(scopes_json)s::jsonb, %(created_at)s,
+                    %(expires_at)s, %(revoked_at)s)""",
+                record,
+            )
+            self._audit(
+                connection,
+                project_id,
+                actor_id,
+                "agent_credential.created",
+                credential_id,
+                {"label": label, "scopes": scopes, "expires_at": expires_at},
+            )
+        return self._credential_row(record)
+
+    def get_agent_credential(self, credential_id: str) -> dict[str, object]:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_credentials WHERE id = %s", (credential_id,)
+            ).fetchone()
+        if row is None:
+            raise LedgerNotFound(credential_id)
+        return self._credential_row(row)
+
+    def revoke_agent_credential(self, credential_id: str, revoked_by: str) -> None:
+        now = _utc_now()
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_credentials WHERE id = %s", (credential_id,)
+            ).fetchone()
+            if row is None:
+                raise LedgerNotFound(credential_id)
+            connection.execute(
+                "UPDATE agent_credentials SET revoked_at = %s WHERE id = %s AND revoked_at IS NULL",
+                (now, credential_id),
+            )
+            self._audit(
+                connection,
+                str(row["project_id"]),
+                revoked_by,
+                "agent_credential.revoked",
+                credential_id,
+                {},
+            )
+
     def _connection(self) -> psycopg.Connection:
         return psycopg.connect(self._database_url, row_factory=dict_row)
 
@@ -247,6 +319,12 @@ class PostgresLedger:
     def _checkpoint_row(cls, row: dict[str, object]) -> dict[str, object]:
         record = cls._json_safe(row)
         record["evidence"] = cls._load_json(record.pop("evidence_json"))
+        return record
+
+    @classmethod
+    def _credential_row(cls, row: dict[str, object]) -> dict[str, object]:
+        record = cls._json_safe(row)
+        record["scopes"] = cls._load_json(record.pop("scopes_json"))
         return record
 
     @staticmethod

@@ -1,0 +1,56 @@
+{
+  "runId": "2026-12-15T1937+1100_anybus_offline_rev13_4",
+  "timezone": "Australia/Sydney",
+  "mode": "offline-only",
+  "tiaVersion": 19,
+  "candidateProject": "C:\\Tia Projects\\Development\\Schlenker_rev13.4\\Schlenker_rev13.4.ap19",
+  "approvedSource": {
+    "project": "C:\\Tia Projects\\Development\\Schlenker_rev13.3\\Schlenker_rev13.3.ap19",
+    "sha256Before": "A568B4A6C2B10AFE757E06FF1F4A084342AB3C7C5848D59FDB6F421106080D31",
+    "sha256After": "A568B4A6C2B10AFE757E06FF1F4A084342AB3C7C5848D59FDB6F421106080D31",
+    "unchanged": true
+  },
+  "anybusAmc": {
+    "projectObject": "anybus_amc",
+    "gsd": "GSDML-V2.44-HMS-ANYBUS-COMMUNICATOR-20240226.XML",
+    "ipAddress": "192.168.10.3",
+    "subnetMask": "255.255.255.0",
+    "connectedSubnet": "PN/IE_1",
+    "input": { "module": "IN 0016", "startByte": 374, "lengthBytes": 16 },
+    "output": { "module": "OUT 0020", "startByte": 163, "lengthBytes": 20 }
+  },
+  "compile": {
+    "hardware": {
+      "requestId": "c54be03891bb4536bd62e652ba8685f0",
+      "state": "Success",
+      "errors": 0,
+      "warnings": 0
+    },
+    "plcSoftware": {
+      "requestId": "e036baf22eda4ec69c4794efbafd34a5",
+      "state": "Success",
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "save": {
+    "requestId": "776c5999f40a4ada9c8dbe21339a5acb",
+    "executed": true
+  },
+  "exports": {
+    "anybusAmlSha256": "C074BA7259D1C16F069F660AC66A3F571FA471A26E7319F9ECDD405F0E8A34BA",
+    "fbApplicationCrossReferencesSha256": "08b6b939ac5b6408524a8a1e8e010f5fcdeb9b7823505950be24109856918480",
+    "fbAmcInterfaceSourceSha256": "0424f9380291cdf2ef21da03ec0f3172ab071aa21945ad6974843a73dc5c2aa0"
+  },
+  "logicActivation": {
+    "block": "FB_AMCInterfaceRev0013",
+    "consistent": true,
+    "calledByCyclicPath": false,
+    "sourceDeclaration": "UNCALLED DRAFT",
+    "absoluteIoBindingPresent": false,
+    "byteOrderVerified": false,
+    "downloadReadyForHardwareOnly": true,
+    "downloadReadyForCompleteAmcFunction": false
+  },
+  "prohibitedActionsPerformed": []
+}

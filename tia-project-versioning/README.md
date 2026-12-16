@@ -1,43 +1,97 @@
 # TIA Portal project versioning
 
-This hierarchy tracks the metadata and procedure used to version the Schlenker TIA Portal V19 project without placing Git metadata or repository artifacts inside the active engineering project.
+This hierarchy records the procedure and repository-side metadata used to
+version the Schlenker TIA Portal V19 project. Native TIA workspaces remain
+outside this Git repository.
 
-## Active project
+## Current baseline
 
-`C:\TIA Projects\Schlenkers 36-10 190036-7-8v2.12`
+- Version: `v0013`
+- Native project root:
+  `C:\Tia Projects\Development\Schlenker_v0013\Schlenker_v0013`
+- Native project file: `Schlenker_v0013.ap19`
+- External local vault: `C:\Tia Projects\VersionControl\Schlenker`
 
-## External version vault
+The baseline is not considered registered until the external vault contains
+`manifests\v0013.json`, `snapshots\v0013.zip`, `current.json`, and an immutable
+promotion receipt. The snapshot command refuses to run while TIA Portal is
+open.
 
-`C:\TIA Projects\Schlenkers 36-10 190036-7-8v2.12-VersionControl`
+## Lifecycle
 
-The external vault is a separate local Git repository. Large `.zip` folder snapshots and `.zap19` archives are stored through Git LFS. It is backed up in the private repository [feltrinbernardo/Schlenker-TIA-Portal](https://github.com/feltrinbernardo/Schlenker-TIA-Portal).
+1. **Read-only inspection:** create a disposable run copy. Do not increment the
+   engineering version.
+2. **New functionality:** keep the approved version immutable and create the
+   next sequential candidate, for example `v0013` to `v0014`, using a supported
+   TIA Portal V19 operation.
+3. **Candidate validation:** compile and validate the candidate offline. Record
+   evidence and confirm that the approved source hash did not change.
+4. **Approval:** create the immutable snapshot and manifest for the candidate.
+   Update `current.json` only after operator approval.
+5. **Failure or rejection:** retain the candidate as such or discard only the
+   disposable working copy. The previously approved version remains current.
 
-For disaster recovery on another engineering computer:
+Online access, PLC reads, downloads, controller state changes, connection
+changes, and memory writes are not part of this versioning lifecycle and keep
+their separate authorization gates.
 
-```powershell
-git clone https://github.com/feltrinbernardo/Schlenker-TIA-Portal.git
-git -C Schlenker-TIA-Portal lfs pull
+## External vault layout
+
+```text
+C:\Tia Projects\VersionControl\Schlenker\
+|-- archives\       # optional official .zap19 archives
+|-- manifests\      # immutable per-version metadata and hashes
+|-- promotions\     # immutable current-version transition receipts
+|-- snapshots\      # immutable offline recovery ZIP files
+|-- sources\         # optional versioned source exports
+`-- current.json     # mutable pointer to the approved current version
 ```
 
-The operator must have access to the private GitHub repository and Git LFS must be installed.
+The external vault is local. An off-host backup, private remote, and restore
+test must be verified separately before the vault is treated as disaster
+recovery.
 
-## Repository contents
+## Register the current baseline
 
-- `manifests/` — immutable version records, hashes, compile status and limitations.
-- `scripts/new-tia-project-version.ps1` — safe snapshot generator in the main Schlenker repository.
-- the curated PLC sources remain authoritative under `REV12/PLC_Sources/`.
-- native TIA projects and archives remain excluded from the main Git repository.
+Close TIA Portal first, then run:
 
-## Snapshot policy
+```powershell
+.\scripts\new-tia-project-version.ps1 `
+    -VersionId v0013 `
+    -LifecycleStatus approved `
+    -SetCurrent
+```
 
-1. TIA Portal must be closed.
-2. The snapshot destination must be outside the active project directory.
-3. Include the `.ap19` manifest and the project data folders `AdditionalFiles`, `IM`, `src`, `System`, `UserFiles`, `Vci` and `XRef` when present.
-4. Exclude transient `TMP` and `Logs` directories and unrelated nested backup projects.
-5. Record SHA-256 hashes for the `.ap19`, snapshot package and any official `.zap19` archive.
-6. Mark folder snapshots as non-official recovery copies. A formal release still requires an archive created by TIA Portal.
-7. Never commit credentials, production connection details or online PLC captures.
+Preview without writing:
 
-## Restoring
+```powershell
+.\scripts\new-tia-project-version.ps1 `
+    -VersionId v0013 `
+    -LifecycleStatus approved `
+    -SetCurrent `
+    -WhatIf
+```
 
-An official `.zap19` archive is the preferred restoration method. A folder snapshot is a secondary offline recovery artifact and must be extracted to a new directory, opened offline in the matching TIA Portal version, compiled and validated before use.
+## Snapshot contract
+
+The script:
+
+- requires exactly one `.ap19` file at the project root;
+- requires the version id to match the project filename, preventing a project
+  from being registered under the wrong sequential version;
+- refuses to run while TIA Portal is open;
+- requires the vault to be outside the native project;
+- never overwrites an existing version snapshot or manifest;
+- snapshots the native project folders `AdditionalFiles`, `IM`, `src`,
+  `System`, `UserFiles`, `Vci`, and `XRef`, plus the `.ap19` file;
+- excludes project-local `Backups`, `CodexArchives`, `Logs`, and `TMP`;
+- hashes every included file before and after snapshot creation and refuses to
+  promote the version if the aggregate fingerprint changes;
+- records SHA-256 hashes for the project file, snapshot, and any optional
+  official `.zap19` archive;
+- does not open TIA Portal and does not use online APIs.
+
+An official `.zap19` archive remains the preferred restore artefact. A folder
+snapshot is a secondary offline recovery copy and must be restored into a new
+directory, opened offline with TIA Portal V19, compiled, and validated before
+use.

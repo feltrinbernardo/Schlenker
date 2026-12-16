@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "architecture": "schlenker-multi-agent",
   "implementationStatus": "pilot-partial",
   "runtime": {
@@ -14,6 +14,38 @@
       "reobserveOnAcquire": true,
       "handoffReportRequired": true,
       "sameSessionParallelControlAllowed": false
+    }
+  },
+  "continuity": {
+    "coordinator": "codex",
+    "canonicalTaskLedger": "fbs-brain-postgresql",
+    "semanticMemory": "mem0-reviewed-outbox",
+    "artifactVersioning": "git",
+    "engineeringExecutionLayer": "automation-engineering-workbench",
+    "localMcpFacade": "services/fbs-brain-mcp",
+    "toolContract": [
+      "brain_create_task",
+      "brain_list_tasks",
+      "brain_get_task",
+      "brain_create_subtask",
+      "brain_record_checkpoint",
+      "brain_search_context",
+      "brain_inspect_memory_queue",
+      "brain_deliver_reviewed_memory"
+    ],
+    "governance": {
+      "declarativePolicy": "installed",
+      "repositoryComplianceChecks": "implemented",
+      "mandatoryRemoteSequence": "agent-interpreted-not-hook-enforced",
+      "liveServiceState": "operator-reported-operational",
+      "authenticatedFromCurrentSession": false,
+      "currentBlocker": "current thread did not load the Brain tools because the launcher could not enumerate the Codex runtime path; the host-user credential is present",
+      "independentChatResumption": "pending-real-test"
+    },
+    "contingency": {
+      "mode": "ignored-append-only-local-pending-records",
+      "procedure": "docs/agent-foundation/fbs-brain-operational-lifecycle.md",
+      "automaticMem0Delivery": false
     }
   },
   "roles": [
@@ -81,8 +113,6 @@
     "blocker": "The currently configured OPENAI_API_KEY was rejected by the Agents API. A valid application key with Agents API and Responses permissions is required."
   },
   "deferred": {
-    "persistentMemory": true,
-    "railwayEvaluation": true,
     "nativePilzProject": true,
     "pilzToolVersion": true,
     "physicalDoorMapping": true,

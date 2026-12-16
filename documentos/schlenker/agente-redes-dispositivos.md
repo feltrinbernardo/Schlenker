@@ -57,7 +57,13 @@ A referência é a última versão validada no escopo registrado, não a última
 
 ## Memória e entrega
 
-A integração com banco local de memória permanece futura. Mantém rastreáveis tarefas, decisões, versões, alterações, configurações transferidas, testes, pendências e referências às evidências maiores. Recupera contexto pertinente; cache não substitui persistência nem observação atual.
+Trabalha sob a tarefa principal e a subtarefa registradas na FBS Brain. Mantém
+rastreáveis decisões, versões, alterações, configurações efetivamente
+transferidas, testes, pendências e referências às evidências em checkpoints.
+Avalia a fila Mem0 ao final de cada etapa relevante, sem enviar automaticamente
+checkpoints. Contexto recuperado não substitui observação atual, autorização,
+Git ou evidência. Em indisponibilidade, segue a contingência comum e não simula
+persistência ou entrega.
 
 Entrega ao coordenador: mudanças e requisitos atendidos, base/revisão, dispositivos e configurações transferidas, impactos entre áreas, testes e evidências, pendências e simulações, estado deixado na interface.
 

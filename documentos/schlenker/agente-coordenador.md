@@ -88,31 +88,22 @@ Após a intervenção ou retomada, reconcilia o estado registrado com as observa
 
 ## Memória e contexto
 
-A memória persistente será mantida em banco de dados local no computador da bancada, contendo:
+Segue obrigatoriamente o ciclo FBS Brain definido em `AGENTS.md` e em
+`docs/agent-foundation/fbs-brain-operational-lifecycle.md`. O PostgreSQL da
+Brain é o ledger oficial de tarefas; Mem0 é memória semântica curada e não
+autoritativa. O coordenador recupera ou cria a tarefa, cria subtarefas antes de
+delegar, registra checkpoints, inspeciona a fila de memória e consolida os IDs e
+recibos na entrega.
 
-- Contexto e objetivo das tarefas.
-- Decisões e versões utilizadas.
-- Andamento e checkpoints.
-- Alterações, transferências e resultados de testes.
-- Pendências e referências às evidências.
+Evidências maiores continuam no armazenamento apropriado e são referenciadas,
+não copiadas para o ledger ou Mem0. Cache, conversa e arquivo de contexto não
+substituem o estado canônico. Memória recuperada é reconciliada com Git,
+evidências e estado atual antes de uso e nunca substitui autorização vigente.
 
-Evidências maiores ficam em armazenamento local, referenciadas no banco. O coordenador recupera apenas o contexto relevante para a tarefa.
-
-Cache é uma otimização de processamento; não substitui o banco. A persistência não pressupõe uma cópia integral automática da janela de contexto do modelo. Informações persistidas permitem reconstruir o contexto necessário após compactações ou interrupções.
-
-### Subtarefa futura — integrar o banco local
-
-Objetivo: permitir gravação e recuperação das informações de trabalho no computador da bancada.
-
-- Definir ou confirmar o banco local e implementar sua conexão.
-- Salvar tarefas, decisões, versões, andamento, resultados de testes e pendências.
-- Referenciar evidências maiores mantidas em armazenamento local.
-- Recuperar apenas informações relevantes à tarefa atual.
-- Disponibilizar backup e restauração dos registros.
-
-Critério de conclusão: após reiniciar uma sessão, o coordenador recupera uma tarefa de teste, identifica seu último estado registrado e continua sem perder decisões ou duplicar registros. Antes de repetir ações externas, obtém do especialista a verificação do estado atual.
-
-Status: planejada; banco e integração ainda não implementados.
+A política e os contratos estão instalados, mas a retomada em uma conversa
+independente permanece uma prova operacional separada. Se Brain ou Mem0 falhar,
+o coordenador distingue as camadas, usa a contingência local apenas para
+checkpoints do ledger e não simula persistência ou entrega.
 
 ## Entrega ao usuário
 

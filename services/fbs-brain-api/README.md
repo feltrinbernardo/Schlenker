@@ -35,6 +35,32 @@ All `/v1/` operational endpoints require the `X-Brain-Service-Key` header when
 `BRAIN_SERVICE_API_KEY` is configured. Production refuses to start without it;
 the health endpoint remains unauthenticated for Railway's service health check.
 
+## Restricted MCP boundary
+
+The `/mcp/v1/` endpoints use a separate revocable bearer credential. Each
+credential fixes one `project_id`, one audit `actor_id`, an expiry/revocation
+state, and explicit scopes. These values are resolved server-side and cannot be
+chosen by an MCP tool call. Only the credential hash is stored in the ledger.
+
+The service key remains available for trusted service-to-service callers but is
+never copied to the Codex laptop. The Mem0 key remains exclusively in this API.
+Administrative credential registration and revocation are available only
+through `python -m fbs_brain_api.credentials` inside an authorized service
+environment; they are not HTTP or MCP tools. The token is generated directly
+into the laptop's Windows Credential Manager. The server registers only its
+credential ID and SHA-256 digest, plus a mandatory future timezone-aware expiry,
+so the bearer secret is never printed or transmitted during provisioning.
+
+The MCP-facing operations cover task creation/list/read, work-item creation,
+checkpoints, memory queue inspection, approved-context search, and explicit
+reviewed delivery. Queue inspection returns a `review_digest`; delivery rejects
+a stale or different digest.
+
+The companion local stdio facade is documented in
+`../fbs-brain-mcp/README.md`. A private API deployment is not reachable from a
+laptop by default. Do not create a public domain, tunnel, or firewall rule
+without a separately approved ingress design.
+
 ## Curated Mem0 delivery
 
 `MEMORY_PROVIDER` defaults to `disabled`. With `MEMORY_PROVIDER=mem0`, a
@@ -80,6 +106,8 @@ test provider. Keep all provider credentials on the service, not agent laptops.
 Set `BRAIN_TEST_POSTGRES_URL` to an isolated test database when running the
 test suite. The memory flow tests create unique schemas and remove only those
 schemas afterward. Never point this test setting at the production database.
+Repository CI provides an ephemeral PostgreSQL service and also validates the
+0001/0002 to 0003 upgrade while preserving existing ledger rows.
 
 Provider contract references:
 - https://docs.mem0.ai/api-reference/memory/add-memories
